@@ -1,5 +1,6 @@
 package edu.hitsz;
 
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
@@ -59,5 +60,31 @@ public class MainActivity extends AppCompatActivity {
         btnEasy.setOnClickListener(launchListener);
         btnNormal.setOnClickListener(launchListener);
         btnHard.setOnClickListener(launchListener);
+
+        android.widget.Button btnRank = findViewById(R.id.btn_rank);
+        btnRank.setOnClickListener(v -> showRankDifficultyDialog());
     }
+
+    private void showRankDifficultyDialog() {
+        final GameDifficulty[] difficulties = {
+                GameDifficulty.EASY,
+                GameDifficulty.NORMAL,
+                GameDifficulty.HARD
+        };
+        final String[] labels = {
+                getString(R.string.difficulty_easy),
+                getString(R.string.difficulty_normal),
+                getString(R.string.difficulty_hard)
+        };
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.rank_select_difficulty)
+                .setItems(labels, (dialog, which) -> {
+                    Intent intent = new Intent(this, RankListActivity.class);
+                    intent.putExtra(RankListActivity.EXTRA_DIFFICULTY,
+                            difficulties[which].name());
+                    startActivity(intent);
+                })
+                .show();
+    }
+
 }

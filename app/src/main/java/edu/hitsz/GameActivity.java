@@ -1,22 +1,32 @@
 package edu.hitsz;
 
 import android.annotation.SuppressLint;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Message;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.widget.EditText;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import java.time.LocalDateTime;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 import edu.hitsz.application.BaseGame;
 import edu.hitsz.dao.GameDifficulty;
+import edu.hitsz.dao.ScoreRecordDao;
+import edu.hitsz.dao.ScoreRecordDaoFactory;
 
 /**
- * 实验三：游戏主界面 Activity
- * 通过 Intent 接收菜单页传递的难度参数，构造对应难度的游戏画布；
- * 通过 Handler 接收游戏子线程的 Game Over 消息（子线程不能直接更新 UI）。
+ * 实验三/四：游戏主界面 Activity。
+ * 通过 Handler 接收游戏结束消息，实验四中保存成绩并进入排行榜。
  */
 public class GameActivity extends AppCompatActivity {
 
@@ -25,21 +35,19 @@ public class GameActivity extends AppCompatActivity {
     public static final String EXTRA_DIFFICULTY = "difficulty";
 
     private BaseGame baseGame;
+    private GameDifficulty difficulty;
+    private ScoreRecordDao scoreRecordDao;
+    private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
 
     /**
-     * 主线程 Handler：接收 BaseGame（SurfaceView 绘制子线程）发送的消息，
-     * 按 msg.what 分发处理（参考课件 HandlerDemo 的写法）
+     * 主线程 Handler：接收 BaseGame（SurfaceView 绘制子线程）发送的消息。
      */
     @SuppressLint("HandlerLeak")
     private final Handler uiHandler = new Handler(Looper.getMainLooper()) {
         @Override
         public void handleMessage(Message msg) {
             if (msg.what == MSG_GAME_OVER) {
-                int score = (int) msg.obj;
-                Toast.makeText(GameActivity.this,
-                        "Game Over! SCORE: " + score, Toast.LENGTH_LONG).show();
-                // 排行榜页面的跳转属于实验四，本实验先返回菜单页
-                finish();
+                showSaveScoreDialog((int) msg.obj);
             }
         }
     };
@@ -48,9 +56,7 @@ public class GameActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // 读取菜单页通过 Intent putExtra 传递的难度
         Intent intent = getIntent();
-        GameDifficulty difficulty;
         String difficultyName = intent.getStringExtra(EXTRA_DIFFICULTY);
         if (GameDifficulty.HARD.name().equals(difficultyName)) {
             difficulty = GameDifficulty.HARD;
@@ -59,19 +65,70 @@ public class GameActivity extends AppCompatActivity {
         } else {
             difficulty = GameDifficulty.EASY;
         }
+        scoreRecordDao = ScoreRecordDaoFactory.create(this, difficulty);
 
         baseGame = new BaseGame(this, difficulty);
-        // 把主线程 Handler 交给游戏子线程，用于 Game Over 时通知 UI 线程
         baseGame.setUiHandler(uiHandler);
         setContentView(baseGame);
+    }
+
+    private void showSaveScoreDialog(int score) {
+        View dialogView = LayoutInflater.from(this)
+                .inflate(R.layout.dialog_game_over, null);
+        TextView tvScore = dialogView.findViewById(R.id.tv_game_over_score);
+        EditText etName = dialogView.findViewById(R.id.et_player_name);
+        tvScore.setText(getString(R.string.game_over_message, score));
+        etName.setText(R.string.default_player_name);
+        etName.selectAll();
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.game_over_title)
+                .setView(dialogView)
+                .setCancelable(false)
+                .setNegativeButton(R.string.cancel, (d, which) -> openRankList())
+                .setPositiveButton(R.string.save, null)
+                .create();
+
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(v -> {
+                    String name = etName.getText().toString().trim();
+                    if (name.isEmpty()) {
+                        name = getString(R.string.default_player_name);
+                    }
+                    dialog.dismiss();
+                    saveScoreAndOpenRank(name, score);
+                }));
+        dialog.show();
+    }
+
+    private void saveScoreAndOpenRank(String playerName, int score) {
+        String finalName = playerName;
+        ioExecutor.execute(() -> {
+            try {
+                scoreRecordDao.insert(finalName, score, LocalDateTime.now());
+                runOnUiThread(this::openRankList);
+            } catch (RuntimeException e) {
+                runOnUiThread(() -> {
+                    Toast.makeText(this, R.string.record_save_failed,
+                            Toast.LENGTH_SHORT).show();
+                    openRankList();
+                });
+            }
+        });
+    }
+
+    private void openRankList() {
+        Intent intent = new Intent(this, RankListActivity.class);
+        intent.putExtra(RankListActivity.EXTRA_DIFFICULTY, difficulty.name());
+        startActivity(intent);
+        finish();
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        // 移除未处理的消息，防止泄漏
         uiHandler.removeCallbacksAndMessages(null);
-        // 实验三：退出游戏界面，释放 SoundPool 资源
+        ioExecutor.shutdownNow();
         edu.hitsz.music.MySoundPool.getInstance(this).release();
     }
 }

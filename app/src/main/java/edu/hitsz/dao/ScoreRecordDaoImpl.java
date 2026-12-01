@@ -1,10 +1,12 @@
 package edu.hitsz.dao;
 
+import android.content.Context;
+
+import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -25,15 +27,16 @@ public class ScoreRecordDaoImpl implements ScoreRecordDao {
     private final GameDifficulty difficulty;
     private final Path dataFile;
 
-    public ScoreRecordDaoImpl(GameDifficulty difficulty) {
+    public ScoreRecordDaoImpl(Context context, GameDifficulty difficulty) {
         this.difficulty = difficulty;
-        Path dir = Paths.get(System.getProperty("user.dir"), "data", "leaderboard");
-        try {
-            Files.createDirectories(dir);
-        } catch (IOException e) {
-            throw new IllegalStateException("无法创建排行榜数据目录", e);
+        File dir = new File(context.getApplicationContext().getFilesDir(), "leaderboard");
+        if (!dir.exists() && !dir.mkdirs()) {
+            throw new IllegalStateException("无法创建排行榜数据目录: " + dir);
         }
-        this.dataFile = dir.resolve("scores_" + difficulty.name().toLowerCase() + ".txt");
+        this.dataFile = new File(
+                dir,
+                "scores_" + difficulty.name().toLowerCase() + ".txt"
+        ).toPath();
     }
 
     @Override
