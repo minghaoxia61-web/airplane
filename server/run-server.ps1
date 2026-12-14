@@ -7,4 +7,4 @@ $sources = Get-ChildItem -Path (Join-Path $root "src") -Recurse -Filter "*.java"
 & javac --add-modules jdk.httpserver -encoding UTF-8 -d $classes $sources
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 Set-Location $root
-& java -Dfile.encoding=UTF-8 --add-modules jdk.httpserver -cp $classes edu.hitsz.server.GameServer @args
+& java "-Dfile.encoding=UTF-8" --add-modules jdk.httpserver -cp $classes edu.hitsz.server.GameServer @args
