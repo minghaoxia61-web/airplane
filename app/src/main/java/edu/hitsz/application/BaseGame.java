@@ -89,6 +89,9 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
 
     private AbstractGame difficultyStrategy;
 
+    //拓展：连击计分计数器（每局一个，随 BaseGame 重建）
+    private final ComboCounter comboCounter = new ComboCounter();
+
     //绘制线程控制标志
     private boolean running = false;
     private Thread gameThread;
@@ -300,6 +303,8 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
             if (heroAircraft.crash(bullet)) {
                 heroAircraft.decreaseHp(bullet.getPower());
                 bullet.vanish();
+                // 拓展：英雄机受击，连击清零
+                comboCounter.onHeroHit();
                 // 实验三：敌机子弹击中英雄机音效
                 MySoundPool.getInstance(getContext()).playBulletHit();
             }
@@ -322,8 +327,9 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
                     // 实验三：英雄机子弹击中敌机音效
                     MySoundPool.getInstance(getContext()).playBulletHit();
                     if (enemyAircraft.notValid()) {
-                        // 获得分数，产生道具补给
-                        score += 10;
+                        // 拓展：连击计数与倍率得分
+                        comboCounter.onKill(System.currentTimeMillis());
+                        score += 10 * comboCounter.getMultiplier();
                         notifyScoreChanged();
                         // Boss坠毁时随机掉落3个道具
                         if (enemyAircraft instanceof BossEnemy) {
@@ -363,6 +369,8 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
                 if (enemyAircraft.crash(heroAircraft) || heroAircraft.crash(enemyAircraft)) {
                     enemyAircraft.vanish();
                     heroAircraft.decreaseHp(Integer.MAX_VALUE);
+                    // 拓展：与敌机相撞同样中断连击
+                    comboCounter.onHeroHit();
                 }
             }
         }
@@ -492,6 +500,12 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
         canvas.drawText("SCORE: " + this.score, x, y, textPaint);
         y += textPaint.getTextSize() + 5;
         canvas.drawText("LIFE: " + this.heroAircraft.getHp(), x, y, textPaint);
+        // 拓展：连击达到 2 以上时展示连击状态与当前倍率
+        if (comboCounter.getCombo() >= 2) {
+            y += textPaint.getTextSize() + 5;
+            canvas.drawText("COMBO x" + comboCounter.getCombo()
+                    + " (得分倍率 x" + comboCounter.getMultiplier() + ")", x, y, textPaint);
+        }
     }
 
     //***********************
