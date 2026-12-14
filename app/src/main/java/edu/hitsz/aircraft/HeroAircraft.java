@@ -42,6 +42,9 @@ public class HeroAircraft extends AbstractAircraft {
     private boolean isUltimateActive = false;
     private volatile long ultimateToken = 0;
 
+    // 拓展：护盾状态（拾取护盾道具后生效，抵挡下一次子弹伤害）
+    private volatile boolean shieldActive = false;
+
     // 私有构造函数
     private HeroAircraft(int locationX, int locationY, int speedX, int speedY, int hp) {
         super(locationX, locationY, speedX, speedY, hp);
@@ -86,6 +89,33 @@ public class HeroAircraft extends AbstractAircraft {
         this.hp = maxHp;
         this.lastUltimateTime = -ULTIMATE_COOLDOWN;
         this.isUltimateActive = false;
+        this.shieldActive = false;
+    }
+
+    /**
+     * 拓展：激活护盾（拾取护盾道具时调用）
+     */
+    public void activateShield() {
+        shieldActive = true;
+    }
+
+    /**
+     * 拓展：是否有护盾
+     */
+    public boolean hasShield() {
+        return shieldActive;
+    }
+
+    /**
+     * 拓展：尝试消耗护盾抵挡一次伤害。
+     * @return true 表示有护盾并已消耗（本次伤害被抵挡）；false 表示无护盾
+     */
+    public boolean consumeShield() {
+        if (shieldActive) {
+            shieldActive = false;
+            return true;
+        }
+        return false;
     }
 
     @Override

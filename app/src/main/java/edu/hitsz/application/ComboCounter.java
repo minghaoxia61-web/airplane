@@ -18,6 +18,8 @@ public class ComboCounter {
     public static final int MULTIPLIER_STEP = 5;
     /** 倍率上限 */
     public static final int MAX_MULTIPLIER = 3;
+    /** 拓展：连击火热阈值，达到后击落任意敌机必掉高级道具 */
+    public static final int HOT_STREAK_THRESHOLD = 10;
 
     private int combo;
     private long lastKillTime;
@@ -64,5 +66,13 @@ public class ComboCounter {
         }
         int multiplier = 1 + combo / MULTIPLIER_STEP;
         return Math.min(multiplier, MAX_MULTIPLIER);
+    }
+
+    /**
+     * 拓展：连击火热状态（连击达到 HOT_STREAK_THRESHOLD）。
+     * 火热期间击落任意敌机必掉高级道具，与道具掉落系统联动。
+     */
+    public boolean isHotStreak() {
+        return combo >= HOT_STREAK_THRESHOLD;
     }
 }

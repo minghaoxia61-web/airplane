@@ -29,6 +29,9 @@ public class PropFactory {
                 return new BombProp(x, y, speedX, speedY);
             case "Freeze":
                 return new FreezeProp(x, y, speedX, speedY);
+            case "Shield":
+                // 拓展：护盾道具
+                return new ShieldProp(x, y, speedX, speedY);
             default:
                 return null;
         }

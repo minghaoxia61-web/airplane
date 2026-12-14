@@ -59,6 +59,8 @@ public class ImageManager {
     public static Bitmap FIRE_PLUS_PROP_IMAGE;
     public static Bitmap BOMB_PROP_IMAGE;
     public static Bitmap FREEZE_PROP_IMAGE;
+    // 拓展：护盾道具
+    public static Bitmap SHIELD_PROP_IMAGE;
 
     /**
      * 启动时一次性解码全部图片资源。
@@ -89,6 +91,7 @@ public class ImageManager {
         FIRE_PLUS_PROP_IMAGE = loadScaled(res, R.drawable.prop_bullet_plus, scale);
         BOMB_PROP_IMAGE = loadScaled(res, R.drawable.prop_bomb, scale);
         FREEZE_PROP_IMAGE = loadScaled(res, R.drawable.prop_freeze, scale);
+        SHIELD_PROP_IMAGE = loadScaled(res, R.drawable.prop_shield, scale);
     }
 
     /**
@@ -170,6 +173,8 @@ public class ImageManager {
             return BOMB_PROP_IMAGE;
         } else if (obj instanceof FreezeProp) {
             return FREEZE_PROP_IMAGE;
+        } else if (obj instanceof edu.hitsz.prop.ShieldProp) {
+            return SHIELD_PROP_IMAGE;
         }
         return null;
     }

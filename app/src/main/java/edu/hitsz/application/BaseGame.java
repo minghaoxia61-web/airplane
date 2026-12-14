@@ -111,6 +111,9 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
     //画笔：绘制得分和生命值
     private final Paint textPaint;
 
+    //画笔：绘制护盾光环（拓展）
+    private final Paint shieldPaint;
+
     public BaseGame(Context context, GameDifficulty difficulty) {
         super(context);
         this.difficulty = difficulty;
@@ -143,6 +146,13 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
         textPaint.setColor(Color.RED);
         textPaint.setAntiAlias(true);
         textPaint.setTextSize(22 * Math.max(1f, screenW / 512f));
+
+        shieldPaint = new Paint();
+        shieldPaint.setColor(Color.CYAN);
+        shieldPaint.setAlpha(150);
+        shieldPaint.setStyle(Paint.Style.STROKE);
+        shieldPaint.setStrokeWidth(5f);
+        shieldPaint.setAntiAlias(true);
 
         initDifficultyStrategy();
     }
@@ -279,11 +289,21 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
     }
 
     /**
-     * 生成道具
+     * 生成道具（普通池）
      */
     private void generateProp(int x, int y) {
+        generateProp(x, y, false);
+    }
+
+    /**
+     * 生成道具。
+     * @param premium true 时使用高级池（拓展：连击火热状态掉落，不含低级火力与冰冻）
+     */
+    private void generateProp(int x, int y, boolean premium) {
         Random random = new Random();
-        String[] propTypes = {"Hp", "Fire", "FirePlus", "Bomb", "Freeze"};
+        String[] propTypes = premium
+                ? new String[]{"FirePlus", "Shield", "Bomb", "Hp"}
+                : new String[]{"Hp", "Fire", "FirePlus", "Bomb", "Freeze", "Shield"};
         String propType = propTypes[random.nextInt(propTypes.length)];
 
         AbstractProp prop = PropFactory.createProp(propType, x, y);
@@ -305,12 +325,18 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
                 continue;
             }
             if (heroAircraft.crash(bullet)) {
-                heroAircraft.decreaseHp(bullet.getPower());
                 bullet.vanish();
-                // 拓展：英雄机受击，连击清零
-                comboCounter.onHeroHit();
-                // 实验三：敌机子弹击中英雄机音效
-                MySoundPool.getInstance(getContext()).playBulletHit();
+                // 拓展：护盾优先抵挡一次子弹伤害（不掉血、连击不清零）
+                if (heroAircraft.consumeShield()) {
+                    Log.i(TAG, "护盾抵挡了一次子弹伤害");
+                    MySoundPool.getInstance(getContext()).playGetSupply();
+                } else {
+                    heroAircraft.decreaseHp(bullet.getPower());
+                    // 拓展：英雄机受击，连击清零
+                    comboCounter.onHeroHit();
+                    // 实验三：敌机子弹击中英雄机音效
+                    MySoundPool.getInstance(getContext()).playBulletHit();
+                }
             }
         }
 
@@ -342,7 +368,7 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
                         if (enemyAircraft instanceof BossEnemy) {
                             for (int i = 0; i < 3; i++) {
                                 Random random = new Random();
-                                String[] propTypes = {"Hp", "Fire", "FirePlus", "Bomb", "Freeze"};
+                                String[] propTypes = {"Hp", "Fire", "FirePlus", "Bomb", "Freeze", "Shield"};
                                 String propType = propTypes[random.nextInt(propTypes.length)];
                                 int offsetX = random.nextInt(60) - 30;
                                 int offsetY = random.nextInt(60) - 30;
@@ -353,6 +379,9 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
                                     props.add(prop);
                                 }
                             }
+                        } else if (comboCounter.isHotStreak()) {
+                            // 拓展：连击火热（≥10连击）时击落任意敌机必掉高级道具
+                            generateProp(enemyAircraft.getLocationX(), enemyAircraft.getLocationY(), true);
                         } else if (Math.random() < 0.3) {
                             if (enemyAircraft instanceof EliteEnemy) {
                                 generateProp(enemyAircraft.getLocationX(), enemyAircraft.getLocationY());
@@ -487,6 +516,12 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
                 heroAircraft.getLocationX() - heroImage.getWidth() / 2f,
                 heroAircraft.getLocationY() - heroImage.getHeight() / 2f, null);
 
+        // 拓展：护盾激活时在英雄机周围绘制光环
+        if (heroAircraft.hasShield()) {
+            canvas.drawCircle(heroAircraft.getLocationX(), heroAircraft.getLocationY(),
+                    heroImage.getWidth() / 2f + 20f, shieldPaint);
+        }
+
         //绘制得分和生命值
         paintScoreAndLife(canvas);
     }
@@ -514,6 +549,11 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
             y += textPaint.getTextSize() + 5;
             canvas.drawText("COMBO x" + comboCounter.getCombo()
                     + " (得分倍率 x" + comboCounter.getMultiplier() + ")", x, y, textPaint);
+        }
+        // 拓展：护盾激活状态提示
+        if (heroAircraft.hasShield()) {
+            y += textPaint.getTextSize() + 5;
+            canvas.drawText("SHIELD: ON", x, y, textPaint);
         }
     }
 

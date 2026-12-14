@@ -90,4 +90,34 @@ public class ComboCounterTest {
         counter.onHeroHit();
         assertEquals(7, counter.getMaxCombo());
     }
+
+    @Test
+    public void 连击达到阈值进入火热状态() {
+        ComboCounter counter = new ComboCounter();
+        long t = 1000;
+        // 9 连击：未达火热阈值
+        for (int i = 0; i < 9; i++) {
+            counter.onKill(t);
+            t += 500;
+        }
+        assertEquals(9, counter.getCombo());
+        assertEquals(false, counter.isHotStreak());
+        // 第 10 连击：进入火热状态
+        counter.onKill(t);
+        assertEquals(10, counter.getCombo());
+        assertEquals(true, counter.isHotStreak());
+    }
+
+    @Test
+    public void 受击清零后退出火热状态() {
+        ComboCounter counter = new ComboCounter();
+        long t = 1000;
+        for (int i = 0; i < 12; i++) {
+            counter.onKill(t);
+            t += 500;
+        }
+        assertEquals(true, counter.isHotStreak());
+        counter.onHeroHit();
+        assertEquals(false, counter.isHotStreak());
+    }
 }
