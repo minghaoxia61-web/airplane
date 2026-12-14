@@ -92,6 +92,10 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
     //拓展：连击计分计数器（每局一个，随 BaseGame 重建）
     private final ComboCounter comboCounter = new ComboCounter();
 
+    //拓展：成就管理器（跨对局单例，统计值持久化）
+    private final edu.hitsz.achievement.AchievementManager achievementManager =
+            edu.hitsz.achievement.AchievementManager.getInstance(getContext());
+
     //绘制线程控制标志
     private boolean running = false;
     private Thread gameThread;
@@ -330,6 +334,9 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
                         // 拓展：连击计数与倍率得分
                         comboCounter.onKill(System.currentTimeMillis());
                         score += 10 * comboCounter.getMultiplier();
+                        // 拓展：成就事件上报（击杀/分数）
+                        achievementManager.onKill(enemyAircraft instanceof BossEnemy, comboCounter.getCombo());
+                        achievementManager.onScore(score);
                         notifyScoreChanged();
                         // Boss坠毁时随机掉落3个道具
                         if (enemyAircraft instanceof BossEnemy) {
@@ -437,6 +444,8 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
         if (heroAircraft.getHp() <= 0 && !gameOverFlag) {
             gameOverFlag = true;
             running = false; // 终止绘制线程（对应 Windows 端 timer.cancel()）
+            // 拓展：对局结束，成就系统结算
+            achievementManager.onGameOver(score, comboCounter.getMaxCombo());
             // 实验三：游戏结束，停止背景音乐并播放结束音效
             MyMediaPlayer.getInstance(getContext()).stopAll();
             MySoundPool.getInstance(getContext()).playGameOver();
