@@ -98,6 +98,8 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
 
     /** Game Over 消息标识（与 GameActivity.MSG_GAME_OVER 保持一致） */
     public static final int MSG_GAME_OVER = 1;
+    /** 分数变化消息标识（实验五联机实时同步使用） */
+    public static final int MSG_SCORE_CHANGED = 2;
 
     //画笔：绘制得分和生命值
     private final Paint textPaint;
@@ -322,6 +324,7 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
                     if (enemyAircraft.notValid()) {
                         // 获得分数，产生道具补给
                         score += 10;
+                        notifyScoreChanged();
                         // Boss坠毁时随机掉落3个道具
                         if (enemyAircraft instanceof BossEnemy) {
                             for (int i = 0; i < 3; i++) {
@@ -407,6 +410,18 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
         props.removeIf(AbstractFlyingObject::notValid);
     }
 
+    /**
+     * 分数变化时通知主线程。普通单机模式会忽略该消息，
+     * 联机模式会把它转发给服务器以实时同步双方分数。
+     */
+    private void notifyScoreChanged() {
+        if (uiHandler != null) {
+            android.os.Message msg = android.os.Message.obtain();
+            msg.what = MSG_SCORE_CHANGED;
+            msg.obj = score;
+            uiHandler.sendMessage(msg);
+        }
+    }
     /**
      * 检查游戏是否结束
      */

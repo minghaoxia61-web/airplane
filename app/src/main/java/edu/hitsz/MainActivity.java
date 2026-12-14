@@ -3,6 +3,10 @@ package edu.hitsz;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.widget.EditText;
+import android.widget.Toast;
 import android.os.Bundle;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -63,6 +67,13 @@ public class MainActivity extends AppCompatActivity {
 
         android.widget.Button btnRank = findViewById(R.id.btn_rank);
         btnRank.setOnClickListener(v -> showRankDifficultyDialog());
+
+        android.widget.Button btnOnline = findViewById(R.id.btn_online_game);
+        btnOnline.setOnClickListener(v -> showOnlineSetupDialog());
+
+        android.widget.Button btnCloud = findViewById(R.id.btn_cloud_rank);
+        btnCloud.setOnClickListener(v ->
+                startActivity(new android.content.Intent(this, CloudRankActivity.class)));
     }
 
     private void showRankDifficultyDialog() {
@@ -85,6 +96,54 @@ public class MainActivity extends AppCompatActivity {
                     startActivity(intent);
                 })
                 .show();
+    }
+    private void showOnlineSetupDialog() {
+        View view = LayoutInflater.from(this)
+                .inflate(R.layout.dialog_online_setup, null);
+        EditText etHost = view.findViewById(R.id.et_server_host);
+        EditText etPort = view.findViewById(R.id.et_server_port);
+        EditText etName = view.findViewById(R.id.et_player_name);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.online_battle)
+                .setView(view)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.connect, null)
+                .create();
+
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(v -> {
+                    String host = etHost.getText().toString().trim();
+                    if (host.isEmpty()) {
+                        Toast.makeText(this, R.string.invalid_server_host,
+                                Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    int port;
+                    try {
+                        port = Integer.parseInt(etPort.getText().toString().trim());
+                    } catch (NumberFormatException e) {
+                        Toast.makeText(this, R.string.invalid_server_port,
+                                Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    if (port <= 0 || port > 65535) {
+                        Toast.makeText(this, R.string.invalid_server_port,
+                                Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    String name = etName.getText().toString().trim();
+                    if (name.isEmpty()) {
+                        name = getString(R.string.default_player_name);
+                    }
+                    Intent intent = new Intent(this, OnlineGameActivity.class);
+                    intent.putExtra(OnlineGameActivity.EXTRA_HOST, host);
+                    intent.putExtra(OnlineGameActivity.EXTRA_PORT, port);
+                    intent.putExtra(OnlineGameActivity.EXTRA_PLAYER_NAME, name);
+                    dialog.dismiss();
+                    startActivity(intent);
+                }));
+        dialog.show();
     }
 
 }
